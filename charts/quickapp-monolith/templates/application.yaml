@@ -1,0 +1,105 @@
+{{- if and .Values.image.repository .Values.image.tag }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quickapp-monolith
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quickapp-monolith
+  template:
+    metadata:
+      labels:
+        app: quickapp-monolith
+    spec:
+      containers:
+        - name: quickapp
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+          ports:
+            - name: web
+              containerPort: 8080
+          env:
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.connectionSecret }}
+                  key: connection-string
+            {{- if .Values.ingress.enabled }}
+            - name: ASPNETCORE_HTTPS_PORTS
+              value: "8080"
+            - name: ASPNETCORE_HTTP_PORTS
+              value: ""
+            - name: ASPNETCORE_Kestrel__Certificates__Default__Path
+              value: /tls/tls.crt
+            - name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath
+              value: /tls/tls.key
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+          {{- end }}
+          startupProbe:
+            httpGet: &health
+              path: /healthz
+              port: web
+              scheme: {{ ternary "HTTPS" "HTTP" .Values.ingress.enabled }}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+          livenessProbe:
+            httpGet: *health
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      {{- if .Values.ingress.enabled }}
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ .Values.ingress.tlsSecret }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quickapp-monolith
+spec:
+  selector:
+    app: quickapp-monolith
+  ports:
+    - name: web
+      port: 8080
+      targetPort: web
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quickapp-monolith
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: HTTPS
+    cert-manager.io/cluster-issuer: {{ required "Set ingress.clusterIssuer" .Values.ingress.clusterIssuer | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - secretName: {{ .Values.ingress.tlsSecret }}
+      hosts:
+        - {{ required "Set ingress.host" .Values.ingress.host | quote }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: quickapp-monolith
+                port:
+                  name: web
+{{- end }}
+{{- end }}

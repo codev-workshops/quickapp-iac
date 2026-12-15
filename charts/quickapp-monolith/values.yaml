@@ -1,0 +1,13 @@
+image:
+  repository: ""
+  tag: ""
+connectionSecret: quickapp-db
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+  clusterIssuer: ""
+  tlsSecret: quickapp-tls
+localSqlServer:
+  enabled: false
+  image: mcr.microsoft.com/mssql/server:2022-latest

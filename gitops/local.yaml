@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: quickapp-local
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git://quickapp-local-git:9418/quickapp-iac.git
+    targetRevision: cd-dev
+    path: charts/quickapp-monolith
+    helm:
+      valueFiles:
+        - ../../environments/local/values.yaml
+        - ../../environments/local/image-values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: quickapp-local
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

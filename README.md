@@ -1,5 +1,36 @@
 # App-Specific Infrastructure as Code
 
+## QuickApp monolith delivery
+
+`charts/quickapp-monolith` deploys the single ASP.NET Core/Angular image built
+by `quickapp-monolith`. It uses SQL Server, not PostgreSQL or RabbitMQ. The
+decomposition charts documented below are for separate source repositories and
+are not deployed by the monolith's Argo CD Applications.
+
+- **Local:** `gitops/local.yaml` watches the local Git mirror's `cd-dev` branch,
+  uses `environments/local/`, and deploys to `quickapp-local`. See the shared
+  services `local/README.md` for the kind + act walkthrough.
+- **KSite:** `gitops/ksite.yaml` watches this GitHub repository's `cd-dev` branch
+  and targets `quickapp-ksite` in the cluster running Argo CD. Apply it only
+  to that Argo CD instance after the delivery changes are merged. Register
+  read access to this repository in Argo CD, create the namespace, and provision
+  the `quickapp-db` Secret with key `connection-string` for the dedicated SQL
+  Server. The KSite overlay does not deploy local SQL Server or expose an
+  ingress; configure approved TLS ingress and SQL connectivity for the actual
+  environment before use. The monolith currently seeds built-in demo accounts
+  and uses ephemeral OIDC keys by default; remove or rotate the demo accounts
+  and provision durable signing/encryption keys before exposing it.
+
+For GitHub Actions, provision ECR repository `workshop/quickapp-monolith`;
+set repository variables `AWS_REGION`, `QUICKAPP_REGISTRY` (ECR hostname),
+and `QUICKAPP_AWS_ROLE_ARN` (OIDC push role). Set secret `QUICKAPP_IAC_TOKEN`
+to a narrowly scoped credential with contents write access to this repository
+and permission to update `cd-dev` under its branch rules. Argo CD deploys only
+after CI pushes the image and commits its SHA tag in
+`environments/ksite/image-values.yaml`.
+
+## Decomposed application
+
 Helm charts and Kubernetes manifests for the decomposed .NET + Angular application. This repo contains **only** app-specific resources — shared platform infrastructure (EKS cluster, networking, ingress, monitoring) lives in [`platform-engineering-shared-services`](https://github.com/Cognition-Partner-Workshops/platform-engineering-shared-services).
 
 ## Architecture
