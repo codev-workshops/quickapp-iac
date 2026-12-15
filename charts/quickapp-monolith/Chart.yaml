@@ -1,0 +1,5 @@
+apiVersion: v2
+name: quickapp-monolith
+description: QuickApp ASP.NET Core API and Angular frontend
+type: application
+version: 0.1.0

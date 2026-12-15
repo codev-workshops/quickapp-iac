@@ -1,0 +1,6 @@
+ingress:
+  enabled: true
+  host: quickapp.localhost
+  clusterIssuer: quickapp-local-selfsigned
+localSqlServer:
+  enabled: true
